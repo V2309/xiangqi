@@ -138,8 +138,8 @@ export async function authenticateRoomPlayer(
     players?.red?.id === playerId
       ? 'red'
       : players?.black?.id === playerId
-      ? 'black'
-      : null;
+        ? 'black'
+        : null;
 
   if (!side) {
     return { ok: false, status: 403, error: 'NOT_A_PLAYER' };
