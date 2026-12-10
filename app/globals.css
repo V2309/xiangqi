@@ -1,0 +1,244 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@theme inline {
+  --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-display), Georgia, serif;
+  --font-hanzi: var(--font-hanzi), "Songti SC", "SimSun", serif;
+  --font-mono: var(--font-mono), ui-monospace, monospace;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: #1a0d08;
+    color: #f6e7c8;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ============================================================
+   GAME SCENE BACKGROUND — red lacquer hall with lattice pattern
+   ============================================================ */
+.game-scene {
+  position: relative;
+  background-color: #2a0f09;
+  background-image:
+    radial-gradient(ellipse at 50% 35%, rgba(150, 40, 22, 0.55) 0%, rgba(42, 15, 9, 0) 60%),
+    radial-gradient(ellipse at 50% 120%, rgba(0, 0, 0, 0.75) 0%, rgba(0, 0, 0, 0) 55%),
+    repeating-linear-gradient(45deg, rgba(255, 210, 140, 0.035) 0 2px, transparent 2px 26px),
+    repeating-linear-gradient(-45deg, rgba(255, 210, 140, 0.035) 0 2px, transparent 2px 26px),
+    linear-gradient(180deg, #3b130b 0%, #250c07 100%);
+}
+.game-scene::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 160px rgba(0, 0, 0, 0.75);
+}
+
+/* ============================================================
+   GOLD-TRIMMED LACQUER PANEL
+   ============================================================ */
+.panel-lacquer {
+  position: relative;
+  background:
+    linear-gradient(180deg, rgba(255, 220, 160, 0.06), rgba(0, 0, 0, 0) 40%),
+    linear-gradient(180deg, #4a1a0f 0%, #33110a 100%);
+  border: 2px solid #c9993f;
+  border-radius: 14px;
+  box-shadow:
+    0 0 0 1px #5a2a10,
+    0 0 0 4px #2a0f08,
+    0 0 0 5px rgba(201, 153, 63, 0.45),
+    0 18px 40px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 230, 180, 0.25);
+}
+
+/* Aged parchment scroll for move record */
+.parchment {
+  background:
+    radial-gradient(ellipse at 20% 10%, rgba(255, 255, 255, 0.35), transparent 50%),
+    radial-gradient(ellipse at 80% 90%, rgba(150, 100, 40, 0.18), transparent 55%),
+    linear-gradient(180deg, #f3e2bd 0%, #e8d2a3 100%);
+  color: #3d2410;
+  box-shadow:
+    inset 0 0 0 1px rgba(120, 70, 20, 0.35),
+    inset 0 0 24px rgba(120, 70, 20, 0.25);
+}
+
+/* Scroll rods (top/bottom of parchment) */
+.scroll-rod {
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #8a4b1d 0%, #5a2c0d 55%, #3a1a06 100%);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 200, 140, 0.4);
+  position: relative;
+}
+.scroll-rod::before,
+.scroll-rod::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  width: 14px;
+  height: 18px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #e7c26a, #a4741f);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+.scroll-rod::before { left: -6px; }
+.scroll-rod::after { right: -6px; }
+
+/* ============================================================
+   CHUNKY 3D GAME BUTTONS
+   ============================================================ */
+.btn-game {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  border-radius: 12px;
+  cursor: pointer;
+  user-select: none;
+  transition: transform 0.08s ease, filter 0.15s ease, box-shadow 0.08s ease;
+  white-space: nowrap;
+}
+.btn-game:hover:not(:disabled) { filter: brightness(1.1); }
+.btn-game:active:not(:disabled) { transform: translateY(3px); }
+.btn-game:disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.4); }
+
+.btn-red {
+  color: #fff3d6;
+  text-shadow: 0 1px 0 rgba(80, 0, 0, 0.8);
+  background: linear-gradient(180deg, #e2483a 0%, #b5241a 50%, #8f160f 100%);
+  border: 2px solid #f0c060;
+  box-shadow: 0 5px 0 #5a0c06, 0 8px 16px rgba(0, 0, 0, 0.5), inset 0 2px 0 rgba(255, 200, 170, 0.5);
+}
+.btn-red:active:not(:disabled) { box-shadow: 0 2px 0 #5a0c06, 0 4px 8px rgba(0, 0, 0, 0.5), inset 0 2px 0 rgba(255, 200, 170, 0.5); }
+
+.btn-gold {
+  color: #4a2006;
+  text-shadow: 0 1px 0 rgba(255, 240, 200, 0.7);
+  background: linear-gradient(180deg, #ffe7a3 0%, #f0c25a 45%, #c98f2a 100%);
+  border: 2px solid #fff0c0;
+  box-shadow: 0 5px 0 #7a4a10, 0 8px 16px rgba(0, 0, 0, 0.5), inset 0 2px 0 rgba(255, 255, 255, 0.6);
+}
+.btn-gold:active:not(:disabled) { box-shadow: 0 2px 0 #7a4a10, 0 4px 8px rgba(0, 0, 0, 0.5), inset 0 2px 0 rgba(255, 255, 255, 0.6); }
+
+.btn-wood {
+  color: #ffe9b8;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.7);
+  background: linear-gradient(180deg, #8a5228 0%, #6a3a18 50%, #4f2a10 100%);
+  border: 2px solid #c9993f;
+  box-shadow: 0 5px 0 #2e1606, 0 8px 14px rgba(0, 0, 0, 0.45), inset 0 2px 0 rgba(255, 210, 150, 0.35);
+}
+.btn-wood:active:not(:disabled) { box-shadow: 0 2px 0 #2e1606, 0 4px 8px rgba(0, 0, 0, 0.45), inset 0 2px 0 rgba(255, 210, 150, 0.35); }
+
+/* Toggle chip (selected/unselected option) */
+.chip {
+  border-radius: 10px;
+  padding: 0.55rem 0.75rem;
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: all 0.12s ease;
+  color: #e9cf9a;
+  background: linear-gradient(180deg, #3a150c, #2a0e07);
+  border: 2px solid rgba(201, 153, 63, 0.35);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+.chip:hover { border-color: rgba(240, 192, 96, 0.8); color: #fff0c8; }
+.chip[data-active="true"] {
+  color: #4a2006;
+  background: linear-gradient(180deg, #ffe7a3 0%, #f0c25a 50%, #c98f2a 100%);
+  border-color: #fff0c0;
+  box-shadow: 0 0 14px rgba(240, 194, 90, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+/* Round icon action button (bottom toolbar) */
+.btn-round {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  cursor: pointer;
+  color: #f3dca6;
+  font-size: 0.72rem;
+  font-weight: 700;
+  transition: transform 0.08s ease, filter 0.15s;
+}
+.btn-round .btn-round-face {
+  width: 3.1rem;
+  height: 3.1rem;
+  border-radius: 9999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffe9b8;
+  background: radial-gradient(circle at 35% 30%, #9a5a2a 0%, #6a3414 55%, #3e1c08 100%);
+  border: 2px solid #d9a84a;
+  box-shadow: 0 4px 0 #24100a, 0 6px 12px rgba(0, 0, 0, 0.5), inset 0 2px 0 rgba(255, 220, 160, 0.35);
+}
+.btn-round:hover:not(:disabled) { filter: brightness(1.15); }
+.btn-round:active:not(:disabled) { transform: translateY(3px); }
+.btn-round:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-round[data-tone="red"] .btn-round-face {
+  background: radial-gradient(circle at 35% 30%, #e24a3a 0%, #a01c12 55%, #5e0c06 100%);
+}
+.btn-round[data-tone="gold"] .btn-round-face {
+  color: #5a2a06;
+  background: radial-gradient(circle at 35% 30%, #fff1c0 0%, #f0c25a 55%, #a8701c 100%);
+}
+
+/* Gold title text */
+.text-gold {
+  background: linear-gradient(180deg, #fff6d0 0%, #f6d27a 45%, #c48a2a 75%, #8a5a14 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Red seal stamp */
+.seal {
+  color: #fff3e0;
+  background: #b3261b;
+  border: 3px double #fff0d0;
+  border-radius: 8px;
+  box-shadow: 0 0 0 3px #b3261b, 0 10px 30px rgba(0, 0, 0, 0.6);
+}
+
+/* Avatar ring pulse for active player */
+@keyframes turn-glow {
+  0%, 100% { box-shadow: 0 0 0 3px #f0c25a, 0 0 12px 2px rgba(240, 194, 90, 0.55); }
+  50% { box-shadow: 0 0 0 3px #fff0c0, 0 0 22px 6px rgba(240, 194, 90, 0.85); }
+}
+.turn-glow { animation: turn-glow 1.4s ease-in-out infinite; }
+
+@keyframes float-slow {
+  0%, 100% { transform: translateY(0) rotate(var(--rot, 0deg)); }
+  50% { transform: translateY(-10px) rotate(var(--rot, 0deg)); }
+}
+.float-slow { animation: float-slow 5s ease-in-out infinite; }
+
+/* Board column width */
+.board-size {
+  width: min(100%, 760px);
+}
+@media (min-width: 1024px) {
+  .board-size {
+    width: min(100%, 960px, calc((100dvh - 20px) * 1.048));
+  }
+}
+
+/* Scrollbar */
+.xiangqi-scroll::-webkit-scrollbar { width: 6px; }
+.xiangqi-scroll::-webkit-scrollbar-track { background: transparent; }
+.xiangqi-scroll::-webkit-scrollbar-thumb { background: rgba(120, 70, 20, 0.35); border-radius: 3px; }
+.xiangqi-scroll::-webkit-scrollbar-thumb:hover { background: rgba(120, 70, 20, 0.55); }
