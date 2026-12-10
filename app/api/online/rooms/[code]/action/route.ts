@@ -8,6 +8,7 @@ import {
   allocateUniqueRoomCode,
   authenticateRoomPlayer,
   cachePlayerAuth,
+  deleteRoom,
 } from '@/lib/online/server-helpers';
 import { oppositeSide } from '@/lib/xiangqi/engine';
 import { normalizeMoves } from '@/lib/xiangqi/online-replay';
@@ -16,6 +17,8 @@ import { OnlineRoomState, Side } from '@/lib/xiangqi/types';
 type ActionType =
   | 'resign'
   | 'claim_timeout'
+  | 'claim_abandon'
+  | 'leave_room'
   | 'offer_draw'
   | 'accept_draw'
   | 'decline_draw'
@@ -25,6 +28,8 @@ type ActionType =
   | 'request_rematch'
   | 'accept_rematch'
   | 'decline_rematch';
+
+const ABANDON_GRACE_MS = 40_000;
 
 export async function POST(
   req: NextRequest,
@@ -55,6 +60,32 @@ export async function POST(
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
     const side = auth.side;
+
+    // Immediate room deletion when leaving a waiting room or a finished room whose opponent is already gone
+    if (action === 'leave_room') {
+      const snap = await roomRef.get();
+      if (!snap.exists()) {
+        return NextResponse.json({ ok: true, deleted: true });
+      }
+      const currentRoom = snap.val() as OnlineRoomState;
+      const oppSide = oppositeSide(side);
+      const oppOnline = Boolean(currentRoom.presence?.[oppSide]?.online);
+
+      if (currentRoom.status === 'waiting') {
+        await deleteRoom(db, code);
+        return NextResponse.json({ ok: true, deleted: true });
+      }
+      if (currentRoom.status === 'finished' && !oppOnline) {
+        await deleteRoom(db, code);
+        return NextResponse.json({ ok: true, deleted: true });
+      }
+      // Mark self offline immediately
+      await db.ref(`rooms/${code}/presence/${side}`).set({
+        online: false,
+        lastSeen: Date.now(),
+      });
+      return NextResponse.json({ ok: true, deleted: false });
+    }
 
     // Special flow for accept_rematch: pre-allocate next room code and swap sides
     if (action === 'accept_rematch') {
@@ -148,12 +179,50 @@ export async function POST(
             rejectError = 'GAME_NOT_ACTIVE';
             return;
           }
+          const activeTurn = current.turn;
+          const lastMoveAt = current.lastMoveAt ?? current.startedAt ?? now;
+          const elapsed = Math.max(0, now - lastMoveAt);
+          current.clockMs = {
+            ...current.clockMs,
+            [activeTurn]: Math.max(0, (current.clockMs?.[activeTurn] ?? 0) - elapsed),
+          };
           current.status = 'finished';
+          current.finishedAt = now;
           current.pendingAction = null;
           current.result = {
             winner: oppositeSide(side),
             reason: 'RESIGNATION',
             resignedBy: side,
+          };
+          return current;
+        }
+
+        case 'claim_abandon': {
+          if (current.status !== 'playing') {
+            return current;
+          }
+          const oppSide = oppositeSide(side);
+          const oppPresence = current.presence?.[oppSide];
+          const oppOffline = !oppPresence || oppPresence.online === false;
+          const lastSeen = typeof oppPresence?.lastSeen === 'number' ? oppPresence.lastSeen : 0;
+          if (!oppOffline || now - lastSeen < ABANDON_GRACE_MS) {
+            rejectStatus = 409;
+            rejectError = 'OPPONENT_STILL_IN_GRACE_PERIOD';
+            return;
+          }
+          const activeTurn = current.turn;
+          const lastMoveAt = current.lastMoveAt ?? current.startedAt ?? now;
+          const elapsed = Math.max(0, now - lastMoveAt);
+          current.clockMs = {
+            ...current.clockMs,
+            [activeTurn]: Math.max(0, (current.clockMs?.[activeTurn] ?? 0) - elapsed),
+          };
+          current.status = 'finished';
+          current.finishedAt = now;
+          current.pendingAction = null;
+          current.result = {
+            winner: side,
+            reason: 'ABANDONED',
           };
           return current;
         }
@@ -176,6 +245,7 @@ export async function POST(
             [activeTurn]: 0,
           };
           current.status = 'finished';
+          current.finishedAt = now;
           current.pendingAction = null;
           current.result = {
             winner: oppositeSide(activeTurn),
@@ -204,7 +274,15 @@ export async function POST(
             rejectError = 'NO_PENDING_DRAW';
             return;
           }
+          const activeTurn = current.turn;
+          const lastMoveAt = current.lastMoveAt ?? current.startedAt ?? now;
+          const elapsed = Math.max(0, now - lastMoveAt);
+          current.clockMs = {
+            ...current.clockMs,
+            [activeTurn]: Math.max(0, (current.clockMs?.[activeTurn] ?? 0) - elapsed),
+          };
           current.status = 'finished';
+          current.finishedAt = now;
           current.pendingAction = null;
           current.result = {
             winner: 'draw',
@@ -222,7 +300,8 @@ export async function POST(
 
         case 'request_undo': {
           const moves = normalizeMoves(current.moves);
-          if (current.status !== 'playing' || moves.length === 0) {
+          const minMovesRequired = side === 'red' ? 1 : 2;
+          if (current.status !== 'playing' || moves.length < minMovesRequired) {
             rejectStatus = 409;
             rejectError = 'CANNOT_UNDO';
             return;

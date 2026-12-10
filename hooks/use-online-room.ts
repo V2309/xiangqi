@@ -21,6 +21,8 @@ import { OnlineMovePayload, OnlineRoomState, Position, Side } from '@/lib/xiangq
 export type OnlineActionName =
   | 'resign'
   | 'claim_timeout'
+  | 'claim_abandon'
+  | 'leave_room'
   | 'offer_draw'
   | 'accept_draw'
   | 'decline_draw'
@@ -39,6 +41,7 @@ export interface UseOnlineRoomResult {
   submitting: boolean;
   errorCode: string | null;
   isConnected: boolean;
+  opponentDisconnectSec: number | null;
   clockSec: { red: number; black: number };
   submitMove: (
     from: Position,
@@ -83,10 +86,12 @@ export function useOnlineRoom(roomCode: string | null): UseOnlineRoomResult {
   const [isConnected, setIsConnected] = useState<boolean>(true);
   const [optimistic, setOptimistic] = useState<OptimisticMoveEntry | null>(null);
   const [clockSec, setClockSec] = useState<{ red: number; black: number }>({ red: 0, black: 0 });
+  const [opponentDisconnectSec, setOpponentDisconnectSec] = useState<number | null>(null);
 
   const prevMoveCountRef = useRef<number>(-1);
   const prevStatusRef = useRef<string | null>(null);
   const timeoutClaimedRef = useRef<boolean>(false);
+  const abandonClaimedRef = useRef<boolean>(false);
   const roomRefLatest = useRef<OnlineRoomState | null>(null);
   const mySideRefLatest = useRef<Side | null>(null);
 
@@ -114,6 +119,8 @@ export function useOnlineRoom(roomCode: string | null): UseOnlineRoomResult {
     prevMoveCountRef.current = -1;
     prevStatusRef.current = null;
     timeoutClaimedRef.current = false;
+    setRoom(null);
+    setMySide(null);
     setOptimistic(null);
     setLoading(true);
     setErrorCode(null);
@@ -169,11 +176,11 @@ export function useOnlineRoom(roomCode: string | null): UseOnlineRoomResult {
         } else {
           setRoom(val);
           setClockSec(computeClockSec(val, Date.now()));
-          // Reconcile optimistic move once server confirms (or game state changed)
+          // Reconcile optimistic move once server confirms, undoes, or ends game
           const serverCount = normalizeMoves(val.moves).length;
           setOptimistic((prev) => {
             if (!prev) return null;
-            if (serverCount > prev.baseMoveCount || val.status !== 'playing') {
+            if (serverCount !== prev.baseMoveCount || val.status !== 'playing') {
               return null;
             }
             return prev;
@@ -287,6 +294,8 @@ export function useOnlineRoom(roomCode: string | null): UseOnlineRoomResult {
   // Delta-only clock ticker: only triggers React state update when displayed seconds actually change (max 1Hz)
   useEffect(() => {
     if (!room || room.status !== 'playing') return;
+    // Reset timeout claim flag whenever a new move/turn starts
+    timeoutClaimedRef.current = false;
 
     const tick = () => {
       const currentRoom = roomRefLatest.current;
@@ -314,6 +323,46 @@ export function useOnlineRoom(roomCode: string | null): UseOnlineRoomResult {
     const id = setInterval(tick, 500);
     return () => clearInterval(id);
   }, [room?.status, room?.lastMoveAt, room?.turn, sendAction]);
+
+  // Opponent disconnect grace countdown (45s) -> auto-claim abandon win
+  const oppSide: Side | null = mySide ? (mySide === 'red' ? 'black' : 'red') : null;
+  const oppPresence = oppSide ? room?.presence?.[oppSide] : null;
+  const oppOffline = Boolean(
+    room?.status === 'playing' && oppSide && oppPresence && oppPresence.online === false
+  );
+  const oppLastSeen = typeof oppPresence?.lastSeen === 'number' ? oppPresence.lastSeen : null;
+
+  useEffect(() => {
+    if (!oppOffline) {
+      abandonClaimedRef.current = false;
+      setOpponentDisconnectSec(null);
+      return;
+    }
+
+    const GRACE_SEC = 45;
+    const anchor = oppLastSeen ?? Date.now();
+
+    const update = () => {
+      const elapsedSec = Math.floor(Math.max(0, Date.now() - anchor) / 1000);
+      const remaining = Math.max(0, GRACE_SEC - elapsedSec);
+      setOpponentDisconnectSec((prev) => (prev === remaining ? prev : remaining));
+
+      if (remaining === 0 && !abandonClaimedRef.current) {
+        abandonClaimedRef.current = true;
+        sendAction('claim_abandon').then((res) => {
+          if (!res.ok) {
+            setTimeout(() => {
+              abandonClaimedRef.current = false;
+            }, 2000);
+          }
+        });
+      }
+    };
+
+    update();
+    const id = setInterval(update, 1000);
+    return () => clearInterval(id);
+  }, [oppOffline, oppLastSeen, sendAction]);
 
   const submitMove = useCallback(
     async (from: Position, to: Position) => {
@@ -373,6 +422,7 @@ export function useOnlineRoom(roomCode: string | null): UseOnlineRoomResult {
     submitting,
     errorCode,
     isConnected,
+    opponentDisconnectSec,
     clockSec,
     submitMove,
     sendAction,

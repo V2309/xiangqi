@@ -103,6 +103,7 @@ export interface I18nStrings {
     connected: string;
     disconnected: string;
     reconnecting: string;
+    opponentDisconnectedCountdown: (sec: number) => string;
     offerDraw: string;
     requestUndo: string;
     rematch: string;
@@ -208,6 +209,8 @@ export const STRINGS: Record<Language, I18nStrings> = {
           return { headline: 'Hòa cờ do lực lượng bất phân', detail: 'Hai bên không đủ quân để chiếu bí.' };
         case 'TIMEOUT':
           return { headline: `Quân ${wLabel} thắng (hết giờ)`, detail: 'Đối phương đã hết thời gian suy nghĩ.' };
+        case 'ABANDONED':
+          return { headline: `Quân ${wLabel} thắng (đối thủ thoát)`, detail: 'Đối phương đã rời trận quá thời gian chờ kết nối lại.' };
         case 'DRAW_AGREED':
           return { headline: 'Hòa cờ theo thỏa thuận', detail: 'Hai bên đã đồng ý bắt tay hòa.' };
         default:
@@ -239,6 +242,8 @@ export const STRINGS: Record<Language, I18nStrings> = {
       connected: 'Trực tuyến',
       disconnected: 'Mất kết nối',
       reconnecting: 'Đang kết nối lại...',
+      opponentDisconnectedCountdown: (sec) =>
+        `Đối thủ đã thoát — tự xử thắng sau ${sec}s...`,
       offerDraw: 'Xin hòa',
       requestUndo: 'Xin đi lại',
       rematch: 'Tái Đấu',
@@ -347,6 +352,8 @@ export const STRINGS: Record<Language, I18nStrings> = {
           return { headline: 'Draw by Insufficient Material', detail: 'Neither side has enough material to force checkmate.' };
         case 'TIMEOUT':
           return { headline: `${wLabel} wins on time`, detail: 'Opponent ran out of time.' };
+        case 'ABANDONED':
+          return { headline: `${wLabel} wins (opponent left)`, detail: 'Opponent disconnected and did not return in time.' };
         case 'DRAW_AGREED':
           return { headline: 'Draw by Agreement', detail: 'Both players agreed to a draw.' };
         default:
@@ -405,6 +412,8 @@ export const STRINGS: Record<Language, I18nStrings> = {
       connected: 'Online',
       disconnected: 'Offline',
       reconnecting: 'Reconnecting...',
+      opponentDisconnectedCountdown: (sec) =>
+        `Opponent disconnected — auto-win in ${sec}s...`,
       offerDraw: 'Draw',
       requestUndo: 'Undo',
       rematch: 'Rematch',

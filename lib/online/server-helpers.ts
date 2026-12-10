@@ -30,6 +30,62 @@ const VALID_CACHE_MAX = 2000;
 // Maps `${code}:${playerId}` -> { side, token } so repeated moves skip Firebase auth round-trips
 const playerAuthCache = new Map<string, { side: Side; token: string }>();
 
+let lastCleanupAt = 0;
+const CLEANUP_THROTTLE_MS = 5 * 60 * 1000; // run at most once per 5 minutes
+const FINISHED_ROOM_TTL_MS = 15 * 60 * 1000; // 15 minutes after finish
+const WAITING_ROOM_TTL_MS = 15 * 60 * 1000; // 15 minutes abandoned waiting room
+const STALE_PLAYING_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours inactive playing room
+
+export async function deleteRoom(db: Database, code: string): Promise<void> {
+  await Promise.all([
+    db.ref(`rooms/${code}`).remove(),
+    db.ref(`roomSecrets/${code}`).remove(),
+  ]);
+  for (const key of Array.from(playerAuthCache.keys())) {
+    if (key.startsWith(`${code}:`)) {
+      playerAuthCache.delete(key);
+    }
+  }
+}
+
+/**
+ * Throttled background cleanup of expired/abandoned rooms so RTDB stays lean.
+ */
+export function triggerExpiredRoomCleanup(db: Database): void {
+  const now = Date.now();
+  if (now - lastCleanupAt < CLEANUP_THROTTLE_MS) return;
+  lastCleanupAt = now;
+
+  db.ref('rooms')
+    .get()
+    .then(async (snap) => {
+      if (!snap.exists()) return;
+      const rooms = snap.val() as Record<string, OnlineRoomState>;
+      const toDelete: string[] = [];
+
+      for (const [code, room] of Object.entries(rooms)) {
+        if (!room) continue;
+        const lastActivity =
+          room.finishedAt ?? room.lastMoveAt ?? room.startedAt ?? room.createdAt ?? 0;
+
+        if (room.status === 'finished' && now - lastActivity > FINISHED_ROOM_TTL_MS) {
+          toDelete.push(code);
+        } else if (room.status === 'waiting' && now - (room.createdAt ?? 0) > WAITING_ROOM_TTL_MS) {
+          toDelete.push(code);
+        } else if (room.status === 'playing' && now - lastActivity > STALE_PLAYING_TTL_MS) {
+          toDelete.push(code);
+        }
+      }
+
+      if (toDelete.length > 0) {
+        await Promise.all(toDelete.map((code) => deleteRoom(db, code)));
+      }
+    })
+    .catch(() => {
+      // ignore background cleanup errors
+    });
+}
+
 export function cachePlayerAuth(code: string, playerId: string, side: Side, token: string): void {
   if (playerAuthCache.size >= VALID_CACHE_MAX) {
     const firstKey = playerAuthCache.keys().next().value;
@@ -167,6 +223,7 @@ export async function createWaitingRoom(
   ]);
 
   cachePlayerAuth(code, params.playerId, side, params.playerToken);
+  triggerExpiredRoomCleanup(db);
 
   return { code, side, room };
 }

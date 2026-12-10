@@ -114,6 +114,7 @@ export type GameEndReason =
   | 'STALEMATE'
   | 'RESIGNATION'
   | 'TIMEOUT'
+  | 'ABANDONED'
   | 'DRAW_AGREED'
   | 'DRAW_REPETITION'
   | 'DRAW_60_MOVES'
@@ -187,5 +188,6 @@ export interface OnlineRoomState {
   moves?: OnlineMovePayload[] | Record<string, OnlineMovePayload>;
   pendingAction?: PendingOnlineAction | null;
   result?: OnlineRoomResult | null;
+  finishedAt?: number | null;
   nextRoomCode?: string | null;
 }

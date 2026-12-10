@@ -663,8 +663,12 @@ export default function XiangqiGame({ initialOnlineRoomCode }: XiangqiGameProps 
     clearAITimer();
     setShowResultModal(false);
     if (isOnline) {
-      if (online.room?.status !== 'playing') {
+      if (onlineRoomStatus !== 'playing') {
         setActiveRoomCode(null);
+      }
+      // Notify server so waiting rooms or empty finished rooms are deleted immediately
+      if (onlineRoomStatus === 'waiting' || onlineRoomStatus === 'finished') {
+        onlineSendAction('leave_room');
       }
       setOnlineRoomCode(null);
       setMode('ai');
@@ -673,7 +677,7 @@ export default function XiangqiGame({ initialOnlineRoomCode }: XiangqiGameProps 
       return;
     }
     setGameState('TITLE_MENU');
-  }, [clearAITimer, isOnline, online.room?.status, router]);
+  }, [clearAITimer, isOnline, onlineRoomStatus, onlineSendAction, router]);
 
   const legalTargets = useMemo(() => {
     if (!selectedPos || activeGameState !== 'PLAYING') return [];
@@ -976,6 +980,18 @@ export default function XiangqiGame({ initialOnlineRoomCode }: XiangqiGameProps 
               </div>
             )}
 
+            {/* Online: Opponent disconnected grace countdown */}
+            {isOnline &&
+              online.isConnected &&
+              online.opponentDisconnectSec !== null &&
+              !isIncomingPending &&
+              !isOutgoingPending && (
+                <div className="absolute top-3 left-1/2 -translate-x-1/2 z-40 rounded-full bg-[#2a0e07]/95 border border-[#f0c25a] px-3.5 py-1.5 flex items-center gap-2 text-xs font-bold text-[#ffe39b] shadow-lg whitespace-nowrap">
+                  <WifiOff className="w-3.5 h-3.5 text-[#f87171] animate-pulse shrink-0" />
+                  <span>{t.online.opponentDisconnectedCountdown(online.opponentDisconnectSec)}</span>
+                </div>
+              )}
+
             {/* Online: Loading / Error / Waiting Room overlay */}
             {isOnline && (online.loading || online.errorCode || online.room?.status === 'waiting') && (
               <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/65 backdrop-blur-[2px] p-4 rounded-xl">
@@ -1238,7 +1254,13 @@ export default function XiangqiGame({ initialOnlineRoomCode }: XiangqiGameProps 
             isAIThinking={isAIThinking}
             isGameOver={activeGameState === 'GAME_OVER' || (isOnline && online.room?.status !== 'playing')}
             moveHistory={activeMoveHistory}
-            canUndo={isOnline ? activeMoveHistory.length > 0 : undoStack.length > 0}
+            canUndo={
+              isOnline
+                ? onlineMySide === 'red'
+                  ? activeMoveHistory.length >= 1
+                  : activeMoveHistory.length >= 2
+                : undoStack.length > 0
+            }
             language={language}
             onUndo={handleUndo}
             onHint={handleHint}

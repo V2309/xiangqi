@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { onValue, ref } from 'firebase/database';
+import { get, onValue, ref } from 'firebase/database';
 import { Loader2, Play, PlusCircle, Swords, Users } from 'lucide-react';
 import {
   getFirebaseClientDb,
@@ -11,6 +11,7 @@ import {
   getActiveRoomCode,
   getOrCreateGuestIdentity,
   saveGuestName,
+  setActiveRoomCode,
 } from '@/lib/online/guest-identity';
 import { STRINGS } from '@/lib/xiangqi/i18n';
 import {
@@ -59,7 +60,36 @@ export default function OnlineLobbyPanel({
   useEffect(() => {
     const id = getOrCreateGuestIdentity();
     setName(id.name);
-    setActiveRoom(getActiveRoomCode());
+
+    const savedRoom = getActiveRoomCode();
+    if (!savedRoom) return;
+
+    const db = getFirebaseClientDb();
+    if (!db) {
+      setActiveRoom(savedRoom);
+      return;
+    }
+
+    // Verify room still exists and is actively playing before showing "Rejoin"
+    let cancelled = false;
+    get(ref(db, `rooms/${savedRoom}`))
+      .then((snap) => {
+        if (cancelled) return;
+        const val = snap.val() as OnlineRoomState | null;
+        if (val && val.status === 'playing') {
+          setActiveRoom(savedRoom);
+        } else {
+          setActiveRoomCode(null);
+          setActiveRoom(null);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setActiveRoom(savedRoom);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {

@@ -93,6 +93,7 @@ export async function POST(
           [side]: 0,
         };
         current.status = 'finished';
+        current.finishedAt = now;
         current.pendingAction = null;
         current.result = {
           winner: oppositeSide(side),
@@ -145,6 +146,7 @@ export async function POST(
 
       if (endStatus) {
         current.status = 'finished';
+        current.finishedAt = now;
         current.result = {
           winner: endStatus.winner,
           reason: endStatus.reason,
