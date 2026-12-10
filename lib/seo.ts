@@ -16,10 +16,10 @@ export function getSiteUrl(): string {
     }
   }
 
-  return 'https://cotuongvn-psi.vercel.app';
+  return 'https://cotuongvn-online.vercel.app/';
 }
 
 export const SITE_NAME = 'Kỳ Đài Cờ Tướng';
-export const SITE_TITLE = 'Kỳ Đài Cờ Tướng — Chơi Cờ Tướng Online & Đấu Với Máy AI Miễn Phí';
+export const SITE_TITLE = 'Kỳ Đài Cờ Tướng Chơi Cờ Tướng Online & Đấu Với Máy AI Miễn Phí';
 export const SITE_DESCRIPTION =
   'Chơi Cờ Tướng Online (Xiangqi) miễn phí ngay trên trình duyệt không cần đăng nhập: tạo phòng gửi mã/link mời bạn bè, ghép trận nhanh có đồng hồ đếm ngược, hoặc đấu với Máy AI 3 cấp độ.';
